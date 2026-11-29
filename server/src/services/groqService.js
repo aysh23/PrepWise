@@ -143,7 +143,7 @@ function getGroqClient() {
   client ??= new OpenAI({
     apiKey: env.GROQ_API_KEY,
     baseURL: 'https://api.groq.com/openai/v1',
-    timeout: 45000,
+    timeout: 25000,
   })
 
   return client
