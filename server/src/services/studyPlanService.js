@@ -178,7 +178,7 @@ export async function generateStudyPlan(input, dependencies = {}) {
     throw error
   }
 
-  const maxAttempts = dependencies.refinementLimit ?? env.STUDY_PLAN_REFINEMENT_LIMIT
+  const maxAttempts = Math.min(dependencies.refinementLimit ?? env.STUDY_PLAN_REFINEMENT_LIMIT, 1)
   let timetable
   let validation
   let refinementAttempts = 0
