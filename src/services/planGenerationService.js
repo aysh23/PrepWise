@@ -31,6 +31,7 @@ export async function requestStudyPlan(input) {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
+      signal: AbortSignal.timeout(60000),
       body: JSON.stringify({
         subjects: input.subjects,
         exams: input.exams,
@@ -38,11 +39,14 @@ export async function requestStudyPlan(input) {
         preferences: input.preferences,
       }),
     })
-  } catch {
+  } catch (error) {
+    const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError'
     return {
       ok: false,
-      code: 'NETWORK_ERROR',
-      message: 'Could not reach the PrepWise backend. Check that the server is running and try again.',
+      code: timedOut ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
+      message: timedOut
+        ? 'Study plan generation timed out. Your inputs are saved; please try again.'
+        : 'Could not reach the PrepWise backend. Check your connection and try again.',
     }
   }
 
