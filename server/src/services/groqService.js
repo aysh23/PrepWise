@@ -143,6 +143,7 @@ function getGroqClient() {
   client ??= new OpenAI({
     apiKey: env.GROQ_API_KEY,
     baseURL: 'https://api.groq.com/openai/v1',
+    timeout: 45000,
   })
 
   return client
@@ -178,8 +179,26 @@ export async function generateStructuredResponse({ prompt, input, schemaName, sc
 
   try {
     let response
-    let outputMode = 'strict-json-schema'
-    try {
+    let outputMode
+
+    // Groq repeatedly rejects strict constrained decoding for the timetable schema.
+    // Use JSON mode directly for that stage instead of paying for a failed call
+    // followed by a second fallback call. Zod and timetable validation still gate success.
+    if (schemaName === 'prepwise_timetable') {
+      outputMode = 'json-object'
+      response = await groqClient.chat.completions.create({
+        ...requestOptions,
+        messages: [
+          ...messages,
+          {
+            role: 'system',
+            content: 'Return a compact JSON object with a timetable array. Include only the required session fields. Schedule each supplied topic once where feasible, avoid unnecessary duplicate sessions, and do not include commentary.',
+          },
+        ],
+        response_format: { type: 'json_object' },
+      })
+    } else {
+      outputMode = 'strict-json-schema'
       response = await groqClient.chat.completions.create({
         ...requestOptions,
         response_format: {
@@ -190,37 +209,6 @@ export async function generateStructuredResponse({ prompt, input, schemaName, sc
             schema: toGroqStrictSchema(schema),
           },
         },
-      })
-    } catch (error) {
-      const responseBody = error?.error ?? error?.response?.data ?? error?.cause?.error ?? {}
-      const providerError = responseBody?.error ?? responseBody
-      const providerCode = error?.code ?? providerError?.code
-      const isTimetableSchemaRejection = schemaName === 'prepwise_timetable'
-        && (error?.status ?? error?.statusCode) === 400
-        && providerCode === 'json_validate_failed'
-
-      if (!isTimetableSchemaRejection) throw error
-
-      // Groq may reject strict constrained decoding before producing a response.
-      // JSON mode guarantees syntactically valid JSON; Zod and the independent
-      // timetable validator remain mandatory before any plan can be returned.
-      console.warn('Groq strict timetable output rejected; retrying with JSON mode:', {
-        model: env.GROQ_MODEL,
-        stage,
-        schemaName,
-        providerCode,
-      })
-      outputMode = 'json-object-fallback'
-      response = await groqClient.chat.completions.create({
-        ...requestOptions,
-        messages: [
-          ...messages,
-          {
-            role: 'system',
-            content: 'Return one syntactically valid JSON object only. Match every required field and allowed value from the timetable schema described in the instructions. Do not add Markdown or commentary.',
-          },
-        ],
-        response_format: { type: 'json_object' },
       })
     }
 
