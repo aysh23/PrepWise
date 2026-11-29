@@ -6,7 +6,7 @@ const envSchema = z.object({
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
   GROQ_API_KEY: z.string().trim().optional(),
   GROQ_MODEL: z.string().trim().min(1).default('openai/gpt-oss-120b'),
-  STUDY_PLAN_REFINEMENT_LIMIT: z.coerce.number().int().min(0).max(2).default(2),
+  STUDY_PLAN_REFINEMENT_LIMIT: z.coerce.number().int().min(0).max(1).default(0),
   TOPIC_COVERAGE_REQUIRED: z.enum(['true', 'false']).transform((value) => value === 'true').default('true'),
 })
 
