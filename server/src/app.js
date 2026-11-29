@@ -7,8 +7,26 @@ import { errorHandler, notFoundHandler } from './utils/errors.js'
 export function createApp() {
   const app = express()
 
+  const allowedPreviewOrigin = (origin) => {
+    if (!origin) return true
+    try {
+      const url = new URL(origin)
+      return url.protocol === 'https:'
+        && url.hostname.startsWith('prepwise-')
+        && url.hostname.endsWith('-aysh23s-projects.vercel.app')
+    } catch {
+      return false
+    }
+  }
+
   app.use(cors({
-    origin: env.CLIENT_ORIGIN,
+    origin: (origin, callback) => {
+      if (!origin || origin === env.CLIENT_ORIGIN || allowedPreviewOrigin(origin)) {
+        callback(null, true)
+        return
+      }
+      callback(new Error('Origin not allowed by PrepWise API CORS policy'))
+    },
     methods: ['GET', 'POST', 'OPTIONS'],
   }))
   app.use(express.json({ limit: '1mb' }))
