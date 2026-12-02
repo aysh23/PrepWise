@@ -171,6 +171,102 @@ test('reports timetable schema issues to the refinement prompt and retries', asy
   assert.match(calls.at(-1).prompt, /Invalid option/)
 })
 
+test('moves multiple sessions off unavailable days without violating schedule constraints', async () => {
+  const result = await generateStudyPlan(studentInput, {
+    planningDate: '2099-12-20',
+    refinementLimit: 0,
+    getGroqStatus: () => ({ configured: true, model: 'test-model' }),
+    generateStructuredResponse: async ({ schemaName }) => {
+      if (schemaName === 'prepwise_study_analysis') return analysis
+      return {
+        timetable: [
+          {
+            date: '2099-12-20',
+            startTime: '09:00',
+            endTime: '09:50',
+            subject: 'Calculus',
+            topic: 'Integration',
+            activityType: 'Learning',
+            duration: 50,
+          },
+          {
+            date: '2099-12-20',
+            startTime: '10:00',
+            endTime: '10:50',
+            subject: 'Calculus',
+            topic: 'Series',
+            activityType: 'Revision',
+            duration: 50,
+          },
+          {
+            date: '2099-12-20',
+            startTime: '11:00',
+            endTime: '11:50',
+            subject: 'Calculus',
+            topic: 'Series',
+            activityType: 'Practice',
+            duration: 50,
+          },
+        ],
+      }
+    },
+  })
+
+  assert.equal(result.validation.valid, true)
+  assert.deepEqual(result.timetable.map((session) => session.date), [
+    '2099-12-21',
+    '2099-12-21',
+    '2099-12-21',
+  ])
+  assert.deepEqual(result.timetable.map((session) => session.startTime), ['09:00', '10:00', '11:00'])
+})
+
+test('keeps unavailable-day errors when no legal replacement date exists', async () => {
+  const noReplacementInput = {
+    ...studentInput,
+    exams: [{ ...studentInput.exams[0], date: '2099-12-20' }],
+  }
+
+  await assert.rejects(
+    generateStudyPlan(noReplacementInput, {
+      planningDate: '2099-12-20',
+      refinementLimit: 0,
+      getGroqStatus: () => ({ configured: true, model: 'test-model' }),
+      generateStructuredResponse: async ({ schemaName }) => {
+        if (schemaName === 'prepwise_study_analysis') return analysis
+        return {
+          timetable: [
+            {
+              date: '2099-12-20',
+              startTime: '09:00',
+              endTime: '10:00',
+              subject: 'Calculus',
+              topic: 'Integration',
+              activityType: 'Learning',
+              duration: 60,
+            },
+            {
+              date: '2099-12-20',
+              startTime: '10:10',
+              endTime: '11:10',
+              subject: 'Calculus',
+              topic: 'Series',
+              activityType: 'Revision',
+              duration: 60,
+            },
+          ],
+        }
+      },
+    }),
+    (error) => {
+      assert.equal(error.code, 'TIMETABLE_VALIDATION_FAILED')
+      assert.equal(error.details.validation.valid, false)
+      assert.ok(error.details.validation.errors.some((issue) => issue.includes('unavailable day Sunday')))
+      return true
+    },
+  )
+})
+
 test('rejects analysis that omits a supplied subject', async () => {
   await assert.rejects(
     generateStudyPlan(studentInput, {
