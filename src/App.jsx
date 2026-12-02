@@ -110,6 +110,11 @@ function App() {
     setPlanStatus(PLAN_STATUS.inputsSaved)
   }
 
+  const clearTimetable = () => {
+    setSessions([])
+    setPlanStatus(PLAN_STATUS.inputsSaved)
+  }
+
   const generatePlan = async (input) => {
     const nextSubjects = input?.subjects?.length ? input.subjects : subjects
     const nextExams = input?.exams?.length ? input.exams : exams
@@ -191,6 +196,7 @@ function App() {
             availability={availability}
             planStatus={planStatus}
             onNavigate={navigate}
+            onClearTimetable={clearTimetable}
           />
         )}
         {activePage === 'create' && (
@@ -228,7 +234,7 @@ function PageHeading({ eyebrow, title, subtitle, actions }) {
   )
 }
 
-function Dashboard({ subjects, exams, sessions, availability, planStatus, onNavigate }) {
+function Dashboard({ subjects, exams, sessions, availability, planStatus, onNavigate, onClearTimetable }) {
   const [currentDate] = useState(() => new Date())
   const today = formatLocalDate(currentDate)
   const now = currentDate
@@ -241,6 +247,11 @@ function Dashboard({ subjects, exams, sessions, availability, planStatus, onNavi
     .filter((exam) => isValidExamDate(exam.date) && exam.date >= todayDate)
     .sort((a, b) => new Date(a.date) - new Date(b.date))
   const attention = subjects.filter((subject) => subject.difficulty === 'Hard' || subject.confidence === 'Low').slice(0, 3)
+  const confirmClearTimetable = () => {
+    if (window.confirm('Clear the generated timetable? Your subjects, exams, availability, and preferences will be kept.')) {
+      onClearTimetable()
+    }
+  }
 
   return (
     <div className="page dashboard-page">
@@ -251,6 +262,9 @@ function Dashboard({ subjects, exams, sessions, availability, planStatus, onNavi
         actions={
           <>
             <div className={`plan-status-label ${planStatus === PLAN_STATUS.timetableGenerated ? 'ready' : ''}`}>{planStatus}</div>
+            <button className="secondary-button clear-timetable-button" onClick={confirmClearTimetable} disabled={!sessions.length}>
+              <Trash2 size={16} /> Clear timetable
+            </button>
             <button className="primary-button" onClick={() => onNavigate('create')}><Plus size={18} /> Generate Study Plan</button>
           </>
         }
