@@ -228,9 +228,16 @@ export async function generateStudyPlan(input, dependencies = {}) {
       parsedTimetable = timetableOutputSchema.parse(rawTimetable)
     } catch (error) {
       if (error instanceof ZodError) {
+        const schemaErrors = error.issues.slice(0, 5).map((issue) => {
+          const path = issue.path.length ? issue.path.join('.') : 'root'
+          return `${path}: ${issue.message}`
+        })
+        if (error.issues.length > schemaErrors.length) {
+          schemaErrors.push(`${error.issues.length - schemaErrors.length} additional schema issue(s)`)
+        }
         validation = {
           valid: false,
-          errors: ['AI timetable output failed schema validation'],
+          errors: schemaErrors.length ? schemaErrors : ['AI timetable output failed schema validation'],
           warnings: [],
         }
         refinementAttempts = attempt

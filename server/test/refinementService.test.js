@@ -116,6 +116,61 @@ test('does not return success if refinement remains invalid', async () => {
   )
 })
 
+test('reports timetable schema issues to the refinement prompt and retries', async () => {
+  const calls = []
+  const validTimetable = {
+    timetable: [
+      {
+        date: '2099-12-21',
+        startTime: '09:00',
+        endTime: '10:00',
+        subject: 'Calculus',
+        topic: 'Integration',
+        activityType: 'Learning',
+        duration: 60,
+      },
+      {
+        date: '2099-12-21',
+        startTime: '10:10',
+        endTime: '11:10',
+        subject: 'Calculus',
+        topic: 'Series',
+        activityType: 'Revision',
+        duration: 60,
+      },
+    ],
+  }
+
+  const result = await generateStudyPlan(studentInput, {
+    planningDate: '2099-12-21',
+    refinementLimit: 1,
+    getGroqStatus: () => ({ configured: true, model: 'test-model' }),
+    generateStructuredResponse: async (request) => {
+      calls.push(request)
+      if (request.schemaName === 'prepwise_study_analysis') return analysis
+      if (request.stage === 'P2-timetable') {
+        return {
+          timetable: [{
+            date: '2099-12-21',
+            startTime: '09:00',
+            endTime: '10:00',
+            subject: 'Calculus',
+            topic: 'Integration',
+            activityType: 'Study',
+            duration: 60,
+          }],
+        }
+      }
+      return validTimetable
+    },
+  })
+
+  assert.equal(result.validation.valid, true)
+  assert.equal(result.generation.refinementAttempts, 1)
+  assert.match(calls.at(-1).prompt, /timetable\.0\.activityType/)
+  assert.match(calls.at(-1).prompt, /Invalid option/)
+})
+
 test('rejects analysis that omits a supplied subject', async () => {
   await assert.rejects(
     generateStudyPlan(studentInput, {
