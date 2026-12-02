@@ -192,7 +192,7 @@ export async function generateStructuredResponse({ prompt, input, schemaName, sc
           ...messages,
           {
             role: 'system',
-            content: 'Return a compact JSON object with a timetable array. Include only the required session fields. Schedule each supplied topic once where feasible, avoid unnecessary duplicate sessions, and do not include commentary.',
+            content: 'Return exactly one JSON object shaped as {"timetable":[{"date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","subject":"...","topic":"...","activityType":"Learning","duration":50}]}. Each session must contain exactly these seven fields: date, startTime, endTime, subject, topic, activityType, duration. Use only Learning, Revision, Practice, or Mock Test for activityType. Dates must use YYYY-MM-DD, times must use 24-hour HH:MM, and duration must be an integer equal to the time difference in minutes. Do not include extra fields, Markdown, or commentary. Schedule each supplied topic once where feasible and avoid unnecessary duplicate sessions.',
           },
         ],
         response_format: { type: 'json_object' },

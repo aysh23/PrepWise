@@ -5,7 +5,7 @@ Use the supplied student input and the analysis-stage output. Do not invent subj
 Generate a realistic timetable that:
 - Uses only supplied subjects and supplied syllabus topics.
 - Schedule every supplied topic where the preparation window and daily availability make coverage feasible.
-- If a topic cannot feasibly fit, report it as a missing topic rather than inventing or dropping a topic silently.
+- Do not add a separate missing-topic field; if a topic cannot feasibly fit, omit its session and let backend validation report the coverage gap.
 - Uses dates from today through the relevant supplied examination dates.
 - Never schedules a subject after that subject's latest relevant examination date.
 - Uses the preferred start time and does not exceed daily available study hours.
@@ -17,6 +17,9 @@ Generate a realistic timetable that:
 
 Use only these activity types: Learning, Revision, Practice, Mock Test.
 Session duration must equal endTime minus startTime in minutes.
+
+Return exactly one JSON object shaped as {"timetable":[{"date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","subject":"...","topic":"...","activityType":"Learning","duration":50}]}.
+Each session must contain exactly these fields: date, startTime, endTime, subject, topic, activityType, duration. Do not include additional fields, Markdown, or commentary.
 
 The timetable stage must not claim that a session was completed or that the plan was successful if it cannot satisfy these constraints.`
 
