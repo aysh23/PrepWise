@@ -89,6 +89,45 @@ test('preserves a meaningful API error response', async () => {
   }
 })
 
+test('shows timetable validation failures returned by the backend', async () => {
+  const originalFetch = globalThis.fetch
+  const validationErrors = [
+    'Missing topic coverage: Calculus - Integration',
+    'Session 1: scheduled after the latest examination for Physics',
+    '2099-12-21: insufficient break between consecutive sessions',
+    'Session 4: scheduled on unavailable day Sunday',
+  ]
+  globalThis.fetch = async () => ({
+    ok: false,
+    json: async () => ({
+      success: false,
+      code: 'TIMETABLE_VALIDATION_FAILED',
+      message: 'The study timetable could not be validated successfully. No timetable was returned.',
+      details: {
+        validation: { valid: false, errors: validationErrors, warnings: [] },
+        refinementAttempts: 1,
+      },
+    }),
+  })
+
+  try {
+    const result = await requestStudyPlan({
+      subjects: [],
+      exams: [],
+      availability: {},
+      preferences: {},
+    })
+    assert.equal(result.ok, false)
+    assert.match(result.message, /Missing topic coverage: Calculus - Integration/)
+    assert.match(result.message, /insufficient break between consecutive sessions/)
+    assert.match(result.message, /\(1 more\)/)
+    assert.doesNotMatch(result.message, /scheduled on unavailable day Sunday/)
+    assert.deepEqual(result.details.validation.errors, validationErrors)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 test('rejects an invalid or empty successful payload', async () => {
   const originalFetch = globalThis.fetch
   globalThis.fetch = async () => ({

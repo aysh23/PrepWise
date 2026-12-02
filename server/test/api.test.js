@@ -29,6 +29,39 @@ test('GET /api/health returns the PrepWise API status', async () => {
   })
 })
 
+test('CORS allows the PrepWise Vercel project domain and its deployment previews', async () => {
+  const origins = [
+    'https://prepwise-aysh23s-projects.vercel.app',
+    'https://prepwise-git-feature-123-aysh23s-projects.vercel.app',
+  ]
+
+  await withServer(async (baseUrl) => {
+    for (const origin of origins) {
+      const response = await fetch(`${baseUrl}/api/study-plans/generate`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: origin,
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'content-type',
+        },
+      })
+      assert.equal(response.status, 204)
+      assert.equal(response.headers.get('access-control-allow-origin'), origin)
+    }
+  })
+})
+
+test('CORS rejects unrelated origins that imitate a PrepWise Vercel hostname', async () => {
+  const origin = 'https://prepwise-preview-aysh23s-projects.vercel.app.attacker.example'
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: origin },
+    })
+    assert.notEqual(response.headers.get('access-control-allow-origin'), origin)
+  })
+})
+
 test('POST /api/study-plans/generate returns 501 without API key', async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/api/study-plans/generate`, {
