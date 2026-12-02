@@ -5,6 +5,20 @@ function getApiUrl() {
   return (configuredUrl || DEFAULT_API_URL).replace(/\/$/, '')
 }
 
+function getApiErrorMessage(payload) {
+  const message = payload.message || 'The study plan could not be generated.'
+  const validationErrors = payload.code === 'TIMETABLE_VALIDATION_FAILED'
+    ? payload.details?.validation?.errors
+    : null
+
+  if (!Array.isArray(validationErrors) || validationErrors.length === 0) return message
+
+  const visibleErrors = validationErrors.slice(0, 3).join('; ')
+  const remainingCount = validationErrors.length - 3
+  const remaining = remainingCount > 0 ? ` (${remainingCount} more)` : ''
+  return `${message} Validation issues: ${visibleErrors}${remaining}`
+}
+
 export function mapTimetableSessions(timetable) {
   if (!Array.isArray(timetable)) return []
   const timestamp = Date.now()
@@ -65,7 +79,7 @@ export async function requestStudyPlan(input) {
     return {
       ok: false,
       code: payload.code || 'API_ERROR',
-      message: payload.message || 'The study plan could not be generated.',
+      message: getApiErrorMessage(payload),
       details: payload.details,
     }
   }
