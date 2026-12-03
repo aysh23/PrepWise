@@ -37,6 +37,8 @@ Create a root `.env` file:
 VITE_PREPWISE_API_URL=http://localhost:3001
 ```
 
+The production frontend uses a same-origin `/api` route, proxied to the Vercel backend by `vercel.json`; no frontend API URL environment variable is needed on Vercel.
+
 ### 3. Install dependencies and start the backend
 
 ```bash

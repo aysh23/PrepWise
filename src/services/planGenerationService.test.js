@@ -28,26 +28,30 @@ test('returns no mapped sessions for an invalid timetable shape', () => {
 
 test('accepts only a successful validated nonempty API response', async () => {
   const originalFetch = globalThis.fetch
-  globalThis.fetch = async () => ({
-    ok: true,
-    json: async () => ({
-      success: true,
-      data: {
-        analysis: { subjects: [] },
-        timetable: [{
-          date: '2099-12-21',
-          startTime: '09:00',
-          endTime: '10:00',
-          subject: 'Calculus',
-          topic: 'Integration',
-          activityType: 'Learning',
-          duration: 60,
-        }],
-        validation: { valid: true, errors: [], warnings: [] },
-        generation: { model: 'test-model', refinementAttempts: 0 },
-      },
-    }),
-  })
+  let requestedUrl
+  globalThis.fetch = async (url) => {
+    requestedUrl = url
+    return {
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: {
+          analysis: { subjects: [] },
+          timetable: [{
+            date: '2099-12-21',
+            startTime: '09:00',
+            endTime: '10:00',
+            subject: 'Calculus',
+            topic: 'Integration',
+            activityType: 'Learning',
+            duration: 60,
+          }],
+          validation: { valid: true, errors: [], warnings: [] },
+          generation: { model: 'test-model', refinementAttempts: 0 },
+        },
+      }),
+    }
+  }
 
   try {
     const result = await requestStudyPlan({
@@ -58,6 +62,7 @@ test('accepts only a successful validated nonempty API response', async () => {
     })
     assert.equal(result.ok, true)
     assert.equal(result.sessions.length, 1)
+    assert.equal(requestedUrl, 'http://localhost:3001/api/study-plans/generate')
   } finally {
     globalThis.fetch = originalFetch
   }

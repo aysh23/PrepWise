@@ -1,6 +1,8 @@
 const DEFAULT_API_URL = 'http://localhost:3001'
 
 function getApiUrl() {
+  if (import.meta.env?.PROD) return ''
+
   const configuredUrl = import.meta.env?.VITE_PREPWISE_API_URL
   return (configuredUrl || DEFAULT_API_URL).replace(/\/$/, '')
 }
